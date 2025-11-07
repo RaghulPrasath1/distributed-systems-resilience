@@ -1,0 +1,107 @@
+{
+  "version": "1.0.0",
+  "title": "Backend Pod Termination - Test Resilience Patterns",
+  "description": "Terminate backend pod to test circuit breaker and retry logic resilience",
+  "tags": [
+    "kubernetes",
+    "pod-failure",
+    "resilience"
+  ],
+  "steady-state-hypothesis": {
+    "title": "Backend pods are running",
+    "probes": [
+      {
+        "type": "probe",
+        "name": "backend-pods-running",
+        "tolerance": 1,
+        "provider": {
+          "type": "python",
+          "module": "chaosk8s.pod.probes",
+          "func": "count_pods",
+          "arguments": {
+            "label_selector": "app=backend-retry",
+            "phase": "Running"
+          }
+        }
+      }
+    ]
+  },
+  "method": [
+    {
+      "type": "probe",
+      "name": "count-backend-pods-before",
+      "provider": {
+        "type": "python",
+        "module": "chaosk8s.pod.probes",
+        "func": "count_pods",
+        "arguments": {
+          "label_selector": "app=backend-retry",
+          "phase": "Running"
+        }
+      }
+    },
+    {
+      "type": "action",
+      "name": "terminate-backend-pod",
+      "provider": {
+        "type": "python",
+        "module": "chaosk8s.pod.actions",
+        "func": "terminate_pods",
+        "arguments": {
+          "label_selector": "app=backend-retry",
+          "grace_period": 0
+        }
+      },
+      "pauses": {
+        "after": 5
+      }
+    },
+    {
+      "type": "probe",
+      "name": "check-pod-count-during-chaos",
+      "provider": {
+        "type": "python",
+        "module": "chaosk8s.pod.probes",
+        "func": "count_pods",
+        "arguments": {
+          "label_selector": "app=backend-retry",
+          "phase": "Running"
+        }
+      },
+      "pauses": {
+        "after": 5
+      }
+    },
+    {
+      "type": "probe",
+      "name": "wait-and-check-again",
+      "provider": {
+        "type": "python",
+        "module": "chaosk8s.pod.probes",
+        "func": "count_pods",
+        "arguments": {
+          "label_selector": "app=backend-retry",
+          "phase": "Running"
+        }
+      },
+      "pauses": {
+        "after": 10
+      }
+    },
+    {
+      "type": "probe",
+      "name": "verify-pod-recreated",
+      "tolerance": 1,
+      "provider": {
+        "type": "python",
+        "module": "chaosk8s.pod.probes",
+        "func": "count_pods",
+        "arguments": {
+          "label_selector": "app=backend-retry",
+          "phase": "Running"
+        }
+      }
+    }
+  ],
+  "rollbacks": []
+}

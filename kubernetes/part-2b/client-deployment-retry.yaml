@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: client-deployment-retry
+  labels:
+    app: client-retry
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: client-retry
+  template:
+    metadata:
+      labels:
+        app: client-retry
+    spec:
+      containers:
+      - name: client
+        image: client-service-retry:v1
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8081
+          name: http
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8081
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8081
+          initialDelaySeconds: 5
+          periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: client-service-retry
+  labels:
+    app: client-retry
+spec:
+  selector:
+    app: client-retry
+  ports:
+  - protocol: TCP
+    port: 8081
+    targetPort: 8081
+    name: http
+  type: LoadBalancer
